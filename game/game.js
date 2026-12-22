@@ -7,9 +7,11 @@ if(!gl){fail('WebGL could not start. Open this game in Edge or Chrome with graph
 let state=M.fresh(),saveAvailable=true;
 try{state=M.validate(JSON.parse(localStorage.getItem('wildwood-save-v1')));}catch(e){saveAvailable=false;}
 function save(){try{localStorage.setItem('wildwood-save-v1',JSON.stringify(state));saveAvailable=true;}catch(e){saveAvailable=false;document.querySelector('.status').textContent='Offline · saving unavailable';}}
-const vs=grassSway+dewGlint+`uniform float sunlight;varying mediump vec2 flashes;attribute vec4 blade;varying mediump vec4 leaf;attribute vec3 p,n,c;uniform mat4 vp;uniform vec3 eye,lightColor,sunDirection,lanternPosition,focus,oakPosition;uniform float ambient,diffuse,lanternStrength,foliageWind,windTime,oakStrength,groundDetail,grassWind;varying vec3 color,woodPosition;varying float dist,cutaway,woodGrain,grassGrain;void main(){leaf=blade;woodPosition=p;float hillQ=pow((p.x+8.)/7.8,2.)+pow((p.z-10.3)/7.7,2.);float hillY=-.75+5.1*sqrt(max(0.,1.-hillQ));grassGrain=max(groundDetail,hillQ<1.&&p.y>0.&&abs(p.y-hillY)<.18&&c.g>c.r*1.05?1.:0.);woodGrain=foliageWind>0.&&c.r>c.g*1.1&&c.g>c.b*1.1?1.:0.;vec3 q=p;float bend=grassWind>.5?n.y:min(p.y/8.,1.5);float gust=sin(windTime*.65+p.x*.11+p.z*.08);q.x+=foliageWind*bend*bend*(.22+gust*.24);q.z+=foliageWind*bend*bend*sin(windTime*.48+p.z*.13)*.2;q.x+=foliageWind*bend*sin(windTime*1.7+p.x*2.+p.z)*.025;vec3 ray=focus-eye;float along=clamp(dot(q-eye,ray)/max(dot(ray,ray),.01),0.,1.);float corridor=1.-smoothstep(.7,1.8,distance(q,eye+ray*along));cutaway=foliageWind>0.&&p.y>2.8?max(1.-smoothstep(2.,5.,distance(q,eye)),corridor*step(.02,along)*step(along,.92)):0.;q.xz+=grassWind*sway(p,bend,windTime);gl_Position=vp*vec4(q,1.);
+const vs=grassSway+dewGlint+`uniform float sunlight;varying mediump vec2 flashes,leafPaint;attribute vec4 blade;varying mediump vec4 leaf;attribute vec3 p,n,c;uniform mat4 vp;uniform vec3 eye,lightColor,sunDirection,lanternPosition,focus,oakPosition;uniform float ambient,diffuse,lanternStrength,foliageWind,windTime,oakStrength,groundDetail,grassWind;varying vec3 color,woodPosition;varying float dist,cutaway,woodGrain,grassGrain;void main(){leaf=blade;leaf.z=abs(blade.z);woodPosition=p;float hillQ=pow((p.x+8.)/7.8,2.)+pow((p.z-10.3)/7.7,2.);float hillY=-.75+5.1*sqrt(max(0.,1.-hillQ));grassGrain=max(groundDetail,hillQ<1.&&p.y>0.&&abs(p.y-hillY)<.18&&c.g>c.r*1.05?1.:0.);woodGrain=foliageWind>0.&&c.r>c.g*1.1&&c.g>c.b*1.1?1.:0.;vec3 q=p;float bend=grassWind>.5?n.y:min(p.y/8.,1.5);float gust=sin(windTime*.65+p.x*.11+p.z*.08);q.x+=foliageWind*bend*bend*(.22+gust*.24);q.z+=foliageWind*bend*bend*sin(windTime*.48+p.z*.13)*.2;q.x+=foliageWind*bend*sin(windTime*1.7+p.x*2.+p.z)*.025;vec3 ray=focus-eye;float along=clamp(dot(q-eye,ray)/max(dot(ray,ray),.01),0.,1.);float corridor=1.-smoothstep(.7,1.8,distance(q,eye+ray*along));cutaway=foliageWind>0.&&p.y>2.8?max(1.-smoothstep(2.,5.,distance(q,eye)),corridor*step(.02,along)*step(along,.92)):0.;q.xz+=grassWind*sway(p,bend,windTime);gl_Position=vp*vec4(q,1.);
+ leafPaint=vec2(step(0.,blade.z),0.);
+ if(leaf.z>0.)leafPaint.y=sunlight*max(0.,dot(normalize(n),normalize(sunDirection)));
  flashes=vec2(0.);
- if(blade.z>0. && blade.w>.15 && sunlight>0. && distance(eye,q)<25.){
+ if(leaf.z>0. && blade.w>.15 && sunlight>0. && distance(eye,q)<25.){
    float angle=dot(normalize(eye-q),sunDirection);
    flashes.x=sunlight*glint(blade.w,windTime,angle);
    flashes.y=sunlight*glint(fract(blade.w+.37),windTime,angle);
@@ -17,7 +19,7 @@ const vs=grassSway+dewGlint+`uniform float sunlight;varying mediump vec2 flashes
  bool glow=length(n)>2.;float light=ambient+diffuse*max(dot(grassWind>.5?vec3(0.,1.,0.):normalize(n),normalize(sunDirection)),0.);float warm=pow(max(0.,1.-distance(p,lanternPosition)/5.),2.)*lanternStrength;warm+=pow(max(0.,1.-distance(p,oakPosition)/5.),2.)*oakStrength;color=glow?c:c*(light*lightColor+vec3(1.,.63,.25)*warm);dist=glow?0.:distance(p,eye);}`;
 const fs=`precision mediump float;
 varying vec4 leaf;
-varying vec2 flashes;
+varying vec2 flashes,leafPaint;
 vec3 dew(vec3 base,vec2 p,float flash){
  float r=length(p);
  float shade=1.-smoothstep(.75,1.22,length(p-vec2(.13,-.23)));
@@ -43,7 +45,23 @@ vec3 leafSurface(vec3 base){
  float rib=1.-smoothstep(.007,.028,abs(p.y)/taper);
  float branch=abs(fract((p.x-.22*v-.06*v*v)*5.+.5)-.5);
  float veins=(1.-smoothstep(.01,.09,branch))*(1.-smoothstep(.42,.93,v));
- vec3 surface=base*(1.+.12*(1.-v))+vec3(.65,.75,.32)*(.35*rib+.19*veins)*length(base);
+ // Layer a cool wash, warm translucent facets and strokes along the veins.
+ float edge=leafPaint.x,lit=leafPaint.y;
+ float tip=smoothstep(-.55,.61,p.x);
+ float fold=smoothstep(-.07,.07,p.y/w);
+ float stroke=fract((p.x-.22*v-.06*v*v)*5.+.5)-.5;
+ float lift=smoothstep(.02,.17,stroke)*(1.-smoothstep(.17,.48,stroke));
+ float tooth=sin(stroke*23.+seed*21.+3.*v)*sin(p.x*19.+v*7.);
+ float wash=.24*tip+.24*fold+.32*lit+.25*(1.-edge);
+ wash+=.12*lift+.04*tooth-.11*smoothstep(.65,.94,edge);
+ vec3 shadow=base*vec3(.48,.69,.94)+vec3(.01,.025,.05)*length(base);
+ vec3 light=base*vec3(1.22,1.14,.91)+vec3(.13,.08,.008)*length(base);
+ vec3 surface=mix(shadow,light,smoothstep(.04,.94,wash));
+ // A darker border and fine broken rim follow the actual folded outline.
+ surface*=1.-.19*smoothstep(.79,.96,edge);
+ float rim=smoothstep(.94,.99,edge)*(.32+.68*lit)*(.67+.33*tooth);
+ surface+=vec3(.82,.71,.29)*length(base)*rim*.59;
+ surface+=vec3(.65,.75,.32)*(.35*rib+.19*veins)*length(base);
  float side=seed<.5?-1.:1.;
  float radius=min(.072,w*.29);
  vec2 center=vec2(.38*(fract(seed*7.)-.5),side*w*.32);

@@ -17,7 +17,8 @@ function blade(m,outline,mid,color,width,seed){
    for(const v of [a,b,mid]){
      m.bladeData[offset++]=Math.round(v.u*127);
      m.bladeData[offset++]=Math.round(v.w*127);
-     m.bladeData[offset++]=Math.round(width*127);
+     // The sign flags the centre so the shader can trace the leaf margin.
+     m.bladeData[offset++]=(v===mid?-1:1)*Math.round(width*127);
      m.bladeData[offset++]=1+Math.floor(Math.abs(Math.sin(seed*318.7))*125);
    }
  }
