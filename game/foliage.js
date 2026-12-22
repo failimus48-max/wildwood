@@ -16,16 +16,16 @@ for(const name of Object.keys(washes)){
 }
 function petal(m,x,y,z,rx,ry,rz,style,angle=0){
  const start=m.data.length,[shadow,body,light]=washes[style];
- const radial=style==='blue',tulip=style==='ivory'||style==='cream';
- const segments=WildwoodPerformance.mobile?(tulip?8:6):(tulip?12:10);
- const rings=WildwoodPerformance.mobile?(tulip?5:4):6;
+ const radial=style==='blue';
+ const segments=WildwoodPerformance.mobile?6:10;
+ const rings=WildwoodPerformance.mobile?4:6;
  m.ellipsoid(x,y,z,rx,ry,rz,'#ffffff',false,segments,rings);
  const c=Math.cos(angle),s=Math.sin(angle);
  for(let i=start;i<m.data.length;i+=9){
    const u=(m.data[i]-x)/rx,v=(m.data[i+1]-y)/ry,w=(m.data[i+2]-z)/rz;
    const outward=u*c+w*s,across=w*c-u*s;
    // Overlapping petals shade one another near the heart of the flower.
-   const height=radial ? .48+.43*outward+.18*v : .5+.5*v+(tulip ? .12*outward : 0);
+   const height=radial ? .48+.43*outward+.18*v : .5+.5*v;
    const fold=Math.cos((segments<10?3:5)*(Math.atan2(w,u)-angle)+v*.8)*(1-v*v);
    const wash=Math.max(0,Math.min(1,height+.105*fold));
    const shade=Math.min(1,wash*1.72),glaze=Math.max(0,(wash-.58)/.42);
@@ -77,6 +77,43 @@ function lavenderSpike(m,x,h,z,yaw){
      }
    }
  }
+}
+// Two offset rings of three cupped petals share a base at the stem.
+function tulipBloom(m,x,h,z,yaw){
+ const columns=WildwoodPerformance.mobile?6:8,rows=WildwoodPerformance.mobile?4:6;
+ for(let j=0;j<6;j++){
+   const inner=j%2===1,axis=yaw+j*Math.PI/3;
+   const [shadow,body,light]=washes[inner ? 'cream':'ivory'];
+   const height=(inner ? .304 : .273)+.009*Math.sin(axis*4+yaw);
+   const vertices=[];
+   for(let row=0;row<=rows;row++){
+     const t=row/rows,arch=Math.sin(Math.PI*t);
+     for(let i=0;i<=columns;i++){
+       const u=i*2/columns-1,edge=u*u;
+       const angle=axis+u*(.87+.22*arch)+.09*t;
+       const c=Math.cos(angle),s=Math.sin(angle);
+       // Bulging sides tuck in toward the lip, then curl out at the corners.
+       const radius=.012+(inner ? .089 : .122)*t+(inner ? .059 : .078)*arch
+                    +.024*t**5*edge+.009*u*arch;
+       const y=h-.04+height*t-(.064*edge+.016*edge**3)*t**3;
+       const slope=.18-.68*Math.cos(Math.PI*t)+.21*edge;
+       const inv=1/Math.hypot(1,slope);
+       const wash=Math.min(1,t*1.65),rim=t**3;
+       const grooves=.045*Math.cos(3*Math.PI*u)*arch;
+       const colour=body.map((v,k)=>{
+         const tint=shadow[k]+(v-shadow[k])*wash;
+         return Math.min(1,(tint+(light[k]-tint)*rim)*(1-.18*edge*arch+grooves));
+       });
+       vertices.push([x+c*radius,y,z+s*radius,c*inv,slope*inv,s*inv,...colour]);
+     }
+   }
+   for(let row=0;row<rows;row++)for(let i=0;i<columns;i++){
+     const a=row*(columns+1)+i,b=a+columns+1;
+     m.data.push(...vertices[a],...vertices[b],...vertices[a+1],
+                 ...vertices[a+1],...vertices[b],...vertices[b+1]);
+   }
+ }
+ m.ellipsoid(x,h+.07,z,.065,.055,.065,'#e6ce80',false,6,3);
 }
 function bell(m,top,p,q,k){
  // Bluebells have a dark throat and alternating lilac folds at the lip.
@@ -160,7 +197,7 @@ class WoodlandFoliage{
  flowerPatch(x,z,type){const m=this.mesh;for(let i=0;i<3;i++){const a=i*2.399,cx=x+Math.cos(a)*.22,cz=z+Math.sin(a)*.22,h=.55+this.random()*.22;
   m.link([cx,.02,cz],[cx,h,cz],.017,'#537b50',.009);
   if(type==='lavender'){this.flowers.lavender++;lavenderSpike(m,cx,h,cz,a);for(const side of [-1,1])leaf(m,cx,h*.35,cz,.28,a+side,.7,'#799784');}
-  else{this.flowers.whiteTulips++;for(let j=0;j<5;j++){const angle=j*6.283/5;petal(m,cx+Math.cos(angle)*.075,h+.09,cz+Math.sin(angle)*.075,.075,.16,.075,j%2?'cream':'ivory',angle);}m.ellipsoid(cx,h+.07,cz,.065,.055,.065,'#e6ce80',false,6,3);for(const side of [-1,1])leaf(m,cx,h*.3,cz,.48,a+side*.8,1.1,'#668e5a');}
+  else{this.flowers.whiteTulips++;tulipBloom(m,cx,h,cz,a);for(const side of [-1,1])leaf(m,cx,h*.3,cz,.48,a+side*.8,1.1,'#668e5a');}
  }}
  staticBlades(){return bladeStream(this.mesh);}
  staticMesh(){return new Float32Array(this.mesh.data);}
