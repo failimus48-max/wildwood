@@ -1,18 +1,44 @@
 'use strict';
 (() => {
 const palette=['#648751','#789854','#8da962','#a1b773','#557a52'];
-// Folded, pointed leaf blades: four faces and a pale midrib rather than flat squares.
-function leaf(m,x,y,z,size,yaw,tilt,color,vein=false){
- const c=Math.cos(yaw),s=Math.sin(yaw),p=(u,v,w)=>[x+(u*c-w*s)*size,y+(v+u*tilt)*size,z+(u*s+w*c)*size];
- const a=p(-.65,0,0),b=p(.65,0,0),l=p(0,0,.3),r=p(0,0,-.3),mid=p(0,.12,0);
- for(const v of [[a,l,mid],[l,b,mid],[b,r,mid],[r,a,mid]])m.triangle(...v,color);
- if(vein)m.triangle(p(-.55,.014,.018),p(.56,.024,0),p(0,.135,-.018),'#b7c684');
+// A compact second vertex stream keeps leaf coordinates attached to the
+// folded faces through terrain warping, wind and falling-leaf rotation.
+function blade(m,outline,mid,color,width,seed){
+ let offset=m.data.length/9*4;
+ const end=offset+outline.length*12;
+ if(!m.bladeData||m.bladeData.length<end){
+   const next=new Int8Array(Math.max(4096,end*2));
+   if(m.bladeData)next.set(m.bladeData);
+   m.bladeData=next;
+ }
+ for(let j=0;j<outline.length;j++){
+   const a=outline[j],b=outline[(j+1)%outline.length];
+   m.triangle(a.point,b.point,mid.point,color);
+   for(const v of [a,b,mid]){
+     m.bladeData[offset++]=Math.round(v.u*127);
+     m.bladeData[offset++]=Math.round(v.w*127);
+     m.bladeData[offset++]=Math.round(width*127);
+     m.bladeData[offset++]=1+Math.floor(Math.abs(Math.sin(seed*318.7))*125);
+   }
+ }
+}
+function bladeStream(m){
+ const length=m.data.length/9*4;
+ if(m.bladeData?.length>=length)return m.bladeData.subarray(0,length);
+ const out=new Int8Array(length);
+ if(m.bladeData)out.set(m.bladeData);
+ return out;
+}
+function leaf(m,x,y,z,size,yaw,tilt,color,seed=x+z){
+ const c=Math.cos(yaw),s=Math.sin(yaw);
+ const p=(u,v,w)=>({u,w,point:[x+(u*c-w*s)*size,y+(v+u*tilt)*size,z+(u*s+w*c)*size]});
+ blade(m,[p(-.65,0,0),p(0,0,.3),p(.65,0,0),p(0,0,-.3)],p(0,.12,0),color,.3,seed);
 }
 class WoodlandFoliage{
  constructor(){this.mesh=new MythicMesh.Mesh();this.trees=[];this.colliders=[];this.shrubs=0;this.individualLeaves=0;this.mossPatches=0;this.flowers={lavender:0,whiteTulips:0};this.seed=39187;this.time=0;this.wind=1;this.leaves=[];this.limit=WildwoodPerformance.mobile?36:72;}
  random(){this.seed=(this.seed*1664525+1013904223)>>>0;return this.seed/4294967296;}
  treeLeaf(x,y,z,size,yaw,tilt,type){const m=this.mesh,r=()=>this.random(),c=Math.cos(yaw),sn=Math.sin(yaw),width=(type==='willow'||type==='spruce'?.11:.25)+r()*.09,skew=(r()-.5)*.16,fold=.05+r()*.13,co=type==='flowering'&&r()<.24?[.91+r()*.08,.62+r()*.18,.69+r()*.18]:type==='spruce'?[.22+r()*.12,.39+r()*.13,.29+r()*.1]:[.28+r()*.22,.42+r()*.23,.22+r()*.16];
-  const pt=(u,w,v=0)=>[x+(u*c-w*sn)*size,y+(u*tilt+v)*size,z+(u*sn+w*c)*size],outline=[pt(-.62,0)];const steps=type==='oak'?4:type==='willow'||type==='spruce'?1:2;for(let side=0;side<2;side++)for(let j=1;j<=steps;j++){const t=j/(steps+1),u=side===0?-.62+t*1.3:.68-t*1.3,profile=Math.sin(t*Math.PI)*(type==='oak'?(j%2?.82:1.18):1),w=(side===0?1:-1)*width*profile+skew*t;outline.push(pt(u,w,(r()-.5)*.035));if(side===0&&j===steps)outline.push(pt(.68,0));}const mid=pt(skew,0,fold);for(let j=0;j<outline.length;j++)m.triangle(outline[j],outline[(j+1)%outline.length],mid,co);if(type!=='spruce')m.triangle(pt(-.52,.009,.018),pt(.58,0,.018),pt(skew,-.012,fold+.008),co.map(v=>Math.min(1,v+.14)));this.individualLeaves++;}
+  const pt=(u,w,v=0)=>({u,w,point:[x+(u*c-w*sn)*size,y+(u*tilt+v)*size,z+(u*sn+w*c)*size]}),outline=[pt(-.62,0)];const steps=type==='oak'?4:type==='willow'||type==='spruce'?1:2;for(let side=0;side<2;side++)for(let j=1;j<=steps;j++){const t=j/(steps+1),u=side===0?-.62+t*1.3:.68-t*1.3,profile=Math.sin(t*Math.PI)*(type==='oak'?(j%2?.82:1.18):1),w=(side===0?1:-1)*width*profile+skew*t;outline.push(pt(u,w,(r()-.5)*.035));if(side===0&&j===steps)outline.push(pt(.68,0));}const mid=pt(skew,0,fold);blade(m,outline,mid,co,width,x+y+z);this.individualLeaves++;}
  tree(x,z,size=1,type){const m=this.mesh,r=()=>this.random();type=type||['willow','dead','deciduous','oak','spruce','flowering'][this.trees.length%6];const h=(size>=3?7+r()*2.2:13+r()*5)*size,bark=type==='dead'?'#80705c':type==='flowering'?'#92745f':'#80674c';const hash=Math.sin(x*12.9898+z*78.233)*43758.5453,thickness=size>=3?1:.7+(hash-Math.floor(hash))*.9,radius=(type==='oak'?.64:type==='spruce'?.42:.53)*size*thickness;this.trees.push({x,z,h,size,type,radius,thickness});
   const lean=(r()-.5)*.45*size;this.barkTrunk(x,z,h*(type==='spruce'?.96:.78),radius,lean,bark);
   if(type==='spruce'){for(let tier=0;tier<9;tier++){const y=h*(.22+tier*.075),reach=(2.3-tier*.22)*size;for(let arm=0;arm<5;arm++){const a=arm*1.257+tier*.58+r()*.25,end=[x+Math.cos(a)*reach,y-.22,z+Math.sin(a)*reach];m.link([x,y+.15,z],end,.06*size,bark,.012);const n=WildwoodPerformance.mobile?4:6;for(let j=0;j<n;j++){const t=(j+.2)/n;for(const side of [-1,1])this.treeLeaf(x+(end[0]-x)*t,y-.22*t,z+(end[2]-z)*t,(.45+(1-t)*.35)*size,a+side*.85,-.16,'spruce');}}}}
@@ -48,6 +74,7 @@ class WoodlandFoliage{
   if(type==='lavender'){this.flowers.lavender++;for(let j=0;j<4;j++){const y=h-.03+j*.075,r=.065-j*.009;m.ellipsoid(cx,y,cz,r,.085,r,j%2?'#a792c8':'#8064ab',false,6,4);}for(const side of [-1,1])leaf(m,cx,h*.35,cz,.28,a+side,.7,'#799784');}
   else{this.flowers.whiteTulips++;for(let j=0;j<5;j++){const angle=j*6.283/5;m.ellipsoid(cx+Math.cos(angle)*.075,h+.09,cz+Math.sin(angle)*.075,.075,.16,.075,j%2?'#fff7e5':'#eeeede',false,7,5);}m.ellipsoid(cx,h+.07,cz,.065,.055,.065,'#e6ce80',false,6,3);for(const side of [-1,1])leaf(m,cx,h*.3,cz,.48,a+side*.8,1.1,'#668e5a');}
  }}
+ staticBlades(){return bladeStream(this.mesh);}
  staticMesh(){return new Float32Array(this.mesh.data);}
  spawn(p,position){const nearby=this.trees.filter(t=>t.type!=='dead'&&Math.hypot(t.x-position.x,t.z-position.z)<23),tree=nearby[Math.floor(this.random()*nearby.length)];if(!tree){p.active=false;return;}const a=this.random()*6.283,r=this.random()*2*tree.size;Object.assign(p,{active:true,type:tree.type,x:tree.x+Math.cos(a)*r,y:tree.h*(.65+this.random()*.3),z:tree.z+Math.sin(a)*r,vx:0,vy:-.15,vz:0,age:0,rest:0,phase:this.random()*6.283,size:.14+this.random()*.13,color:['#b4bb69','#a8ad59','#bf9d61','#7c9c58'][Math.floor(this.random()*4)]});}
  update(dt,position,weather,advance=true){if(!advance)return;this.time+=dt;const desired=weather==='rain'?1.45:weather==='cloudy'?1.2:.85;this.wind+=(desired-this.wind)*(1-Math.exp(-dt*.5));
@@ -56,7 +83,7 @@ class WoodlandFoliage{
    const gust=(.7+Math.sin(this.time*.55+p.phase)*.25)*this.wind;p.vx+=(gust*.65-p.vx)*Math.min(1,dt*1.8);p.vz+=(gust*.35+Math.sin(this.time*.9+p.phase)*.3-p.vz)*Math.min(1,dt*1.5);p.vy=Math.max(-.58,p.vy-dt*.45);p.x+=(p.vx+Math.sin(p.age*3+p.phase)*.18)*dt;p.z+=p.vz*dt;p.y=Math.max(.075,p.y+(p.vy+Math.sin(p.age*2+p.phase)*.12)*dt);
   }
  }
- fallingMesh(){const m=new MythicMesh.Mesh();for(const p of this.leaves)if(p.active)leaf(m,p.x,p.y-p.rest*.018,p.z,p.size,p.phase+p.age*.7,p.rest?0:Math.sin(p.age*3+p.phase)*.9,p.color);return new Float32Array(m.data);}
+ fallingMesh(){const m=new MythicMesh.Mesh();for(const p of this.leaves)if(p.active)leaf(m,p.x,p.y-p.rest*.018,p.z,p.size,p.phase+p.age*.7,p.rest?0:Math.sin(p.age*3+p.phase)*.9,p.color,p.phase);this.fallingBlades=bladeStream(m);return new Float32Array(m.data);}
  diagnostics(){return {trees:this.trees.length,thicknessRange:{min:Math.min(...this.trees.map(t=>t.thickness)),max:Math.max(...this.trees.map(t=>t.thickness))},trunkRadius:{min:Math.min(...this.trees.map(t=>t.radius)),max:Math.max(...this.trees.map(t=>t.radius))},rootStyle:'tapered branching roots with buried tips',shrubs:this.shrubs,individualLeaves:this.individualLeaves,mossPatches:this.mossPatches,treeTypes:Object.fromEntries(['willow','dead','deciduous','oak','spruce','flowering'].map(type=>[type,this.trees.filter(t=>t.type===type).length])),flowers:{...this.flowers},giantOak:this.giant?{...this.giant,nightLight:this.doorNight||0}:null,minHeight:Math.min(...this.trees.map(t=>t.h)),maxHeight:Math.max(...this.trees.map(t=>t.h)),fallingLeaves:this.leaves.filter(p=>p.active).length,leafLimit:this.limit,wind:this.wind,time:this.time,vertices:this.mesh.data.length/9};}
 }
 window.WoodlandFoliage=WoodlandFoliage;
