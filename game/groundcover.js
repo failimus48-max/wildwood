@@ -28,9 +28,19 @@ vec2 sway(vec3 p,float height,float t){
  return height*vec2(.14*sin(t*1.6+p.x*.6+p.z*.4),.08*sin(t*.9+p.z*.8));
 }`;
 
+// Use the same sunlight and glint timing for grass and leaf droplets.
+function dewSunlight(env){
+ return env.day*env.sunDirection[1]*(1-env.cover)**2;
+}
+const dewGlint=`
+float glint(float seed,float time,float angle){
+ float phase=time*(1.1+seed)+seed*62.83+angle*4.;
+ return smoothstep(.977,1.,sin(phase));
+}`;
+
 function createGrassDew(gl,shader,tips){
  const program=gl.createProgram();
- gl.attachShader(program,shader(gl.VERTEX_SHADER,grassSway+`
+ gl.attachShader(program,shader(gl.VERTEX_SHADER,grassSway+dewGlint+`
  attribute vec4 tip;
  uniform mat4 vp;
  uniform vec3 eye,sun,detail;
@@ -46,8 +56,7 @@ function createGrassDew(gl,shader,tips){
    if(d>19. || distance(chunk,detail.xy)>=detail.z){gl_Position=vec4(2.,2.,2.,1.);return;}
    fade=1.-smoothstep(13.,19.,d);
    float seed=fract(dot(tip.xz,vec2(13.71,7.53)));
-   float phase=time*(1.1+seed)+seed*62.83+dot(normalize(eye-p),sun)*4.;
-   flash=sunlight*smoothstep(.977,1.,sin(phase));
+   flash=sunlight*glint(seed,time,dot(normalize(eye-p),sun));
    gl_PointSize=max(5.+8.*flash,screenHeight*(.14+seed*.07)/max(d,.4));
  }`));
  gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`
@@ -81,7 +90,7 @@ function createGrassDew(gl,shader,tips){
    gl.uniform1f(u.time,time);
    gl.uniform1f(u.screenHeight,gl.drawingBufferHeight);
    gl.uniform1f(u.day,env.day);
-   gl.uniform1f(u.sunlight,env.day*env.sunDirection[1]*(1-env.cover)**2);
+   gl.uniform1f(u.sunlight,dewSunlight(env));
    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
    gl.enableVertexAttribArray(tip);
    gl.vertexAttribPointer(tip,4,gl.FLOAT,false,16,0);
