@@ -69,8 +69,8 @@
     },
     {
       "path": "game.js",
-      "bytes": 37309,
-      "sha256": "2f2582e833bb2e8468aa64e1218c7cdfd3ff961c57c27853c44934f70f92e396"
+      "bytes": 37710,
+      "sha256": "cf020fc7828bc8ecccae3e821b658d21b8a9fd377371d455f978b04cf38d2276"
     },
     {
       "path": "groundcover.js",
@@ -79,8 +79,8 @@
     },
     {
       "path": "index.html",
-      "bytes": 4067,
-      "sha256": "7c0b0c2e591b2587ec0dce83a9908f946c723e5ae022abea1c3b7017986eb14f"
+      "bytes": 4103,
+      "sha256": "63af5876597ef87b660179cc79284fd7e62d3e7498a26c5a71a1d0a20b6fb08c"
     },
     {
       "path": "ink-icons.js",
@@ -111,6 +111,11 @@
       "path": "music.js",
       "bytes": 6647,
       "sha256": "b4a994466409643e4b9564d3ad7dfcee73e90c90227171e50b95b2a77c147da7"
+    },
+    {
+      "path": "night-sky.js",
+      "bytes": 3345,
+      "sha256": "6e5a26cb9c9b9d1ad6c7ea2439fdb044458035f0e36db5a945f13ed8c6fbe9d6"
     },
     {
       "path": "nightlight-boat.js",
@@ -164,8 +169,8 @@
     },
     {
       "path": "weather.js",
-      "bytes": 7178,
-      "sha256": "78e8882cc9ecf34c8ebe3da6cd192674959b51c6c2f5900d35607c29d8cfbfef"
+      "bytes": 6883,
+      "sha256": "d358da9582d8c72d34a0e9ada2630a0e24b3f7ba862b9a205e534b07e37cdc02"
     }
   ]
 }
