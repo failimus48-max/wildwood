@@ -19,8 +19,8 @@
     },
     {
       "path": "cottage.js",
-      "bytes": 4438,
-      "sha256": "2931ff361889b7b36e8334bd823b55ed91a089f5739547bc8d1fae5950df3112"
+      "bytes": 4435,
+      "sha256": "922e6512579d3aa57d722ce13b9fbb87c448b8610d1909f1cc9237ef1a5418bf"
     },
     {
       "path": "creator.css",
@@ -59,8 +59,8 @@
     },
     {
       "path": "foliage.js",
-      "bytes": 15409,
-      "sha256": "b98aebd892bf630664cab1f163a1c17bb13bd628216cba0ffb7648a9ce856b53"
+      "bytes": 17411,
+      "sha256": "f10a3b2219576d7e78d21da857e99d18664e9d43becf52827be4b5c3e8f3e5ad"
     },
     {
       "path": "font-license.html",
@@ -69,13 +69,13 @@
     },
     {
       "path": "game.js",
-      "bytes": 42832,
-      "sha256": "ec8483d179d22d83948dd5cc8bcc6c210018a0b2c979aa0bf38bdde4a15e20e6"
+      "bytes": 42987,
+      "sha256": "9c609c80aa5c3e88f306481e729cfb6a36aec5daecee9b216505cd75c4e5d4e9"
     },
     {
       "path": "groundcover.js",
-      "bytes": 7502,
-      "sha256": "f0405bd4bb1b403c6dd503d9188b3934db53f2c758201a5fb2f0ac0fddada4df"
+      "bytes": 7488,
+      "sha256": "148a581e7c2b7738fb4524ef4d59ddae965038a2cf86157c2fd17f31f247e9e4"
     },
     {
       "path": "index.html",

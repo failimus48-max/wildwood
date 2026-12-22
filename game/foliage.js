@@ -1,5 +1,50 @@
 'use strict';
 (() => {
+// Paint each bloom in local space before terrain warping and wind.
+const washes={
+ lavender:['#42285f','#9871cb','#f2d4ff'],
+ lilac:['#523477','#b498df','#ffdcfa'],
+ ivory:['#977a9f','#f4e3de','#fffbcf'],
+ cream:['#a582a1','#ffebca','#fffef2'],
+ blue:['#20154f','#3d55be','#9edaff'],
+ peach:['#863951','#ef957b','#ffe1b3'],
+ gold:['#965023','#efb749','#fff5a2'],
+ mauve:['#603d80','#b88ad7','#ffdbf5']
+};
+for(const name of Object.keys(washes)){
+ washes[name]=washes[name].map(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255));
+}
+function petal(m,x,y,z,rx,ry,rz,style,angle=0){
+ const start=m.data.length,[shadow,body,light]=washes[style];
+ const radial=style==='blue',tulip=style==='ivory'||style==='cream';
+ const segments=WildwoodPerformance.mobile?(tulip?8:6):(tulip?12:10);
+ const rings=WildwoodPerformance.mobile?(tulip?5:4):6;
+ m.ellipsoid(x,y,z,rx,ry,rz,'#ffffff',false,segments,rings);
+ const c=Math.cos(angle),s=Math.sin(angle);
+ for(let i=start;i<m.data.length;i+=9){
+   const u=(m.data[i]-x)/rx,v=(m.data[i+1]-y)/ry,w=(m.data[i+2]-z)/rz;
+   const outward=u*c+w*s,across=w*c-u*s;
+   // Overlapping petals shade one another near the heart of the flower.
+   const height=radial ? .48+.43*outward+.18*v : .5+.5*v+(tulip ? .12*outward : 0);
+   const fold=Math.cos((segments<10?3:5)*(Math.atan2(w,u)-angle)+v*.8)*(1-v*v);
+   const wash=Math.max(0,Math.min(1,height+.105*fold));
+   const shade=Math.min(1,wash*1.72),glaze=Math.max(0,(wash-.58)/.42);
+   const streak=Math.max(0,1-Math.abs(across-.18*v)*4)*Math.max(0,outward)*.17;
+   for(let k=0;k<3;k++){
+     const tint=shadow[k]+(body[k]-shadow[k])*shade;
+     m.data[i+6+k]=Math.min(1,tint+(light[k]-tint)*glaze+streak*light[k]);
+   }
+ }
+}
+function bell(m,top,p,q,k){
+ // Bluebells have a dark throat and alternating lilac folds at the lip.
+ const start=m.data.length;
+ m.triangle(top,p,q,'#37276e');
+ const rims=[[.41,.46,.88],[.74,.78,1]];
+ m.data.splice(start+15,3,...rims[k%2]);
+ m.data.splice(start+24,3,...rims[1-k%2]);
+}
+window.FlowerPaint={petal,bell};
 const palette=['#648751','#789854','#8da962','#a1b773','#557a52'];
 // A compact second vertex stream keeps leaf coordinates attached to the
 // folded faces through terrain warping, wind and falling-leaf rotation.
@@ -72,8 +117,8 @@ class WoodlandFoliage{
  }
  flowerPatch(x,z,type){const m=this.mesh;for(let i=0;i<3;i++){const a=i*2.399,cx=x+Math.cos(a)*.22,cz=z+Math.sin(a)*.22,h=.55+this.random()*.22;
   m.link([cx,.02,cz],[cx,h,cz],.017,'#537b50',.009);
-  if(type==='lavender'){this.flowers.lavender++;for(let j=0;j<4;j++){const y=h-.03+j*.075,r=.065-j*.009;m.ellipsoid(cx,y,cz,r,.085,r,j%2?'#a792c8':'#8064ab',false,6,4);}for(const side of [-1,1])leaf(m,cx,h*.35,cz,.28,a+side,.7,'#799784');}
-  else{this.flowers.whiteTulips++;for(let j=0;j<5;j++){const angle=j*6.283/5;m.ellipsoid(cx+Math.cos(angle)*.075,h+.09,cz+Math.sin(angle)*.075,.075,.16,.075,j%2?'#fff7e5':'#eeeede',false,7,5);}m.ellipsoid(cx,h+.07,cz,.065,.055,.065,'#e6ce80',false,6,3);for(const side of [-1,1])leaf(m,cx,h*.3,cz,.48,a+side*.8,1.1,'#668e5a');}
+  if(type==='lavender'){this.flowers.lavender++;for(let j=0;j<4;j++){const y=h-.03+j*.075,r=.065-j*.009;petal(m,cx,y,cz,r,.085,r,j%2?'lilac':'lavender',a+j);}for(const side of [-1,1])leaf(m,cx,h*.35,cz,.28,a+side,.7,'#799784');}
+  else{this.flowers.whiteTulips++;for(let j=0;j<5;j++){const angle=j*6.283/5;petal(m,cx+Math.cos(angle)*.075,h+.09,cz+Math.sin(angle)*.075,.075,.16,.075,j%2?'cream':'ivory',angle);}m.ellipsoid(cx,h+.07,cz,.065,.055,.065,'#e6ce80',false,6,3);for(const side of [-1,1])leaf(m,cx,h*.3,cz,.48,a+side*.8,1.1,'#668e5a');}
  }}
  staticBlades(){return bladeStream(this.mesh);}
  staticMesh(){return new Float32Array(this.mesh.data);}
