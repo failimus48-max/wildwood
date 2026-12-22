@@ -36,6 +36,48 @@ function petal(m,x,y,z,rx,ry,rz,style,angle=0){
    }
  }
 }
+// Stagger the whorls so the lower florets face out and the crown opens upward.
+function lavenderSpike(m,x,h,z,yaw){
+ const base=h-.064;
+ m.link([x,base,z],[x,base+.258,z],.009,'#594275',.004);
+ const counts=WildwoodPerformance.mobile?[4,4,3,3,1]:[5,5,4,3,1];
+ for(let tier=0;tier<counts.length;tier++){
+   const count=counts[tier],scale=1-.077*tier;
+   for(let j=0;j<count;j++){
+     const a=yaw+tier*2.399+j*2*Math.PI/count;
+     const y=base+tier*(.076-.003*tier)+.005*Math.sin(a*3);
+     const tilt=tier===4?Math.PI/2:.23+tier*.15;
+     const c=Math.cos(a),s=Math.sin(a),up=Math.sin(tilt),out=Math.cos(tilt);
+     // Local coordinates run along the tube, across the mouth and up its lip.
+     const axis=[out*c,up,out*s],side=[-s,0,c],lift=[-up*c,out,-up*s];
+     const [shadow,body,light]=washes[(tier+j)%3?'lavender':'lilac'];
+     const vertex=(depth,r,angle,curve,tint)=>{
+       const u=Math.cos(angle),v=Math.sin(angle),pos=[x,y,z],normal=[];
+       for(let k=0;k<3;k++){
+         const radial=side[k]*u+lift[k]*v;
+         pos[k]+=scale*(axis[k]*depth+radial*r);
+         normal.push(axis[k]+curve*radial);
+       }
+       const length=Math.hypot(...normal);
+       return [...pos,...normal.map(n=>n/length),...tint];
+     };
+     const root=vertex(0,0,0,0,shadow);
+     const throat=vertex(.047,0,0,0,shadow);
+     const mid=body.map((v,k)=>.55*v+.45*shadow[k]);
+     for(let i=0;i<5;i++){
+       const angle=(i+.25)*2*Math.PI/5,half=Math.PI/5;
+       const length=i<2 ? .045 : .039;
+       const left=vertex(.045,.016,angle-half,.9,mid);
+       const right=vertex(.045,.016,angle+half,.9,mid);
+       const lobe=vertex(.066,length*.84,angle-.45,.38,body);
+       const tip=vertex(.066,length,angle,.1,light);
+       const edge=vertex(.066,length*.84,angle+.45,.38,body);
+       m.data.push(...root,...left,...right,...throat,...right,...left,
+                   ...left,...lobe,...tip,...left,...tip,...right,...right,...tip,...edge);
+     }
+   }
+ }
+}
 function bell(m,top,p,q,k){
  // Bluebells have a dark throat and alternating lilac folds at the lip.
  const start=m.data.length;
@@ -117,7 +159,7 @@ class WoodlandFoliage{
  }
  flowerPatch(x,z,type){const m=this.mesh;for(let i=0;i<3;i++){const a=i*2.399,cx=x+Math.cos(a)*.22,cz=z+Math.sin(a)*.22,h=.55+this.random()*.22;
   m.link([cx,.02,cz],[cx,h,cz],.017,'#537b50',.009);
-  if(type==='lavender'){this.flowers.lavender++;for(let j=0;j<4;j++){const y=h-.03+j*.075,r=.065-j*.009;petal(m,cx,y,cz,r,.085,r,j%2?'lilac':'lavender',a+j);}for(const side of [-1,1])leaf(m,cx,h*.35,cz,.28,a+side,.7,'#799784');}
+  if(type==='lavender'){this.flowers.lavender++;lavenderSpike(m,cx,h,cz,a);for(const side of [-1,1])leaf(m,cx,h*.35,cz,.28,a+side,.7,'#799784');}
   else{this.flowers.whiteTulips++;for(let j=0;j<5;j++){const angle=j*6.283/5;petal(m,cx+Math.cos(angle)*.075,h+.09,cz+Math.sin(angle)*.075,.075,.16,.075,j%2?'cream':'ivory',angle);}m.ellipsoid(cx,h+.07,cz,.065,.055,.065,'#e6ce80',false,6,3);for(const side of [-1,1])leaf(m,cx,h*.3,cz,.48,a+side*.8,1.1,'#668e5a');}
  }}
  staticBlades(){return bladeStream(this.mesh);}
