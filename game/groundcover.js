@@ -2,8 +2,14 @@
 (() => {
 class MeadowGroundcover{
  constructor(terrain,stones=[]){this.blades=0;this.dewTips=[];this.plants=0;this.mushrooms=0;this.weeds=0;this.bluebells=0;this.chunks=[];this.colliders=[];let seed=524891;const r=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;},blocked=(x,z)=>Math.hypot(x,z)>38||Math.hypot(x,z)<5.9||Math.abs(x)<2.1||Math.abs(z-Math.sin(x*.08)*2)<2.6||Math.hypot(x-21,z-12)<4.9||(Math.hypot(x+8,z-18)<8&&z>12.8)||Math.hypot(x-8,z+8)<3.4||Math.hypot(x-20,z+17)<2||stones.some(s=>Math.hypot(x-s.x,z-s.z)<1.2)||(Math.abs(x+27)<1.2&&z>14&&z<21);
-  for(let cx=-40;cx<40;cx+=8)for(let cz=-40;cz<40;cz+=8){const data=[],lod=[],plants=new MythicMesh.Mesh();const vertex=(out,p,col)=>out.push(p[0],p[1],p[2],0,p[3],.5,...col);
-   for(let x=cx;x<cx+8;x+=.8)for(let z=cz;z<cz+8;z+=.8){if(blocked(x,z))continue;const count=WildwoodPerformance.mobile?28:44;for(let i=0;i<count;i++){const xx=x+(r()-.5)*.8,zz=z+(r()-.5)*.8;if(blocked(xx,zz))continue;const base=terrain.growthHeight(xx,zz)+.016,h=.24+r()*.27,w=.045+r()*.045,a=r()*6.283,dx=Math.cos(a)*w,dz=Math.sin(a)*w,bx=Math.cos(a+.5)*h*(.25+r()*.3),bz=Math.sin(a+.5)*h*.4,tone=r(),col=[.15+tone*.13,.315+tone*.12+r()*.035,.14+r()*.065],points=[[xx-dx,base,zz-dz,0],[xx+dx,base,zz+dz,0],[xx+bx+dx*.5,base+h*.58,zz+bz+dz*.5,h*.58],[xx+bx-dx*.5,base+h*.58,zz+bz-dz*.5,h*.58],[xx+bx*1.8,base+h,zz+bz*1.8,h]];for(const k of [0,1,2,0,2,3,3,2,4]){vertex(data,points[k],col);if(i%4===0){const p=points[k];vertex(lod,[xx+(p[0]-xx)*1.7,base+(p[1]-base)*.85,zz+(p[2]-zz)*1.7,p[3]*.85],col);}}
+  for(let cx=-40;cx<40;cx+=8)for(let cz=-40;cz<40;cz+=8){const data=[],lod=[],plants=new MythicMesh.Mesh();
+   // Grass uses normal.x for blade width, y for sway and negative z for height.
+   // Other plants keep positive z so their original shading is preserved.
+   const vertex=(out,p,col,side=0,height=null)=>out.push(p[0],p[1],p[2],side,p[3],height===null?.5:-.1-height,...col);
+   for(let x=cx;x<cx+8;x+=.8)for(let z=cz;z<cz+8;z+=.8){if(blocked(x,z))continue;const count=WildwoodPerformance.mobile?28:44;for(let i=0;i<count;i++){const xx=x+(r()-.5)*.8,zz=z+(r()-.5)*.8;if(blocked(xx,zz))continue;const base=terrain.growthHeight(xx,zz)+.016,h=.24+r()*.27,w=.045+r()*.045,a=r()*6.283,dx=Math.cos(a)*w,dz=Math.sin(a)*w,bx=Math.cos(a+.5)*h*(.25+r()*.3),bz=Math.sin(a+.5)*h*.4,tone=r(),col=[.15+tone*.13,.315+tone*.12+r()*.035,.14+r()*.065],points=[[xx-dx,base,zz-dz,0],[xx+dx,base,zz+dz,0],[xx+bx+dx*.5,base+h*.58,zz+bz+dz*.5,h*.58],[xx+bx-dx*.5,base+h*.58,zz+bz-dz*.5,h*.58],[xx+bx*1.8,base+h,zz+bz*1.8,h]];for(const k of [0,1,2,0,2,3,3,2,4]){
+       const height=points[k][3]/h;
+       const side=(k===0||k===3?-1:1)*(1-height);
+       vertex(data,points[k],col,side,height);if(i%4===0){const p=points[k];vertex(lod,[xx+(p[0]-xx)*1.7,base+(p[1]-base)*.85,zz+(p[2]-zz)*1.7,p[3]*.85],col,side,height);}}
      // Sample an existing tip per patch without changing the vegetation random sequence.
      if(i===0)this.dewTips.push(...points[4]);
      this.blades++;

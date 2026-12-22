@@ -16,6 +16,8 @@ const vs=grassSway+dewGlint+`uniform float sunlight;varying mediump vec2 flashes
    flashes.x=sunlight*glint(blade.w,windTime,angle);
    flashes.y=sunlight*glint(fract(blade.w+.37),windTime,angle);
  }
+ // Negative leaf.z selects painted grass without a separate vertex buffer.
+ if(grassWind>.5 && n.z<0.)leaf=vec4(n.x,-n.z-.1,-1.,sunlight);
  bool glow=length(n)>2.;float light=ambient+diffuse*max(dot(grassWind>.5?vec3(0.,1.,0.):normalize(n),normalize(sunDirection)),0.);float warm=pow(max(0.,1.-distance(p,lanternPosition)/5.),2.)*lanternStrength;warm+=pow(max(0.,1.-distance(p,oakPosition)/5.),2.)*oakStrength;color=glow?c:c*(light*lightColor+vec3(1.,.63,.25)*warm);dist=glow?0.:distance(p,eye);}`;
 const fs=`precision mediump float;
 varying vec4 leaf;
@@ -36,6 +38,28 @@ vec3 dew(vec3 base,vec2 p,float flash){
    bead+=vec3(1.,.98,.8)*flash*(rays+.76*halo);
  }
  return bead;
+}
+// Grass shares the leaf coordinates during the groundcover pass.
+// The side coordinate narrows with the silhouette, tapering the strokes.
+vec3 grassSurface(vec3 base,float distanceToEye){
+ float across=leaf.x,h=leaf.y,sun=leaf.w;
+ float ridge=across+.08*(1.-h);
+ float fold=smoothstep(-.06,.08,ridge);
+ vec3 root=base*vec3(.43,.58,.82);
+ vec3 middle=base*vec3(.97,1.04,.98);
+ vec3 tip=base*vec3(1.11,1.12,.93)+sun*vec3(.135,.095,.023);
+ vec3 paint=mix(root,middle,smoothstep(.03,.61,h));
+ paint=mix(paint,tip,smoothstep(.49,1.,h));
+ paint*=mix(.85,1.10,fold);
+ float detail=1.-smoothstep(4.,14.,distanceToEye);
+ if(detail>0.){
+   float brush=1.-smoothstep(.015,.14,abs(ridge-.24*(1.-h)));
+   float stroke=1.-smoothstep(.012,.065,abs(ridge+.45*(1.-h)));
+   float rim=smoothstep(.76,.97,across/max(.06,1.-h));
+   paint+=detail*smoothstep(.12,.56,h)*(.26*brush+.13*stroke+.26*rim)
+          *(base+sun*vec3(.19,.13,.025));
+ }
+ return paint;
 }
 vec3 leafSurface(vec3 base){
  float w=leaf.z,seed=leaf.w;
@@ -70,7 +94,8 @@ vec3 leafSurface(vec3 base){
  return surface;
 }
 uniform vec3 sky;uniform vec2 fogRange;uniform float opacity;varying vec3 color,woodPosition;varying float dist,cutaway,woodGrain,grassGrain;float hash(vec2 q){vec3 p=fract(vec3(q.xyx)*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}float soil(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}void main(){if(cutaway>.65)discard;float surface=1.;if(grassGrain>.5)surface+=.18*(soil(woodPosition.xz*3.)-.5)+.06*(soil(woodPosition.xz*12.)-.5);vec3 base=color*surface*(1.-woodGrain*.12+woodGrain*.12*sin(woodPosition.x*35.+woodPosition.z*27.+sin(woodPosition.y*1.8)*.9));
- if(leaf.z>0. && dist<24.)base=mix(base,leafSurface(base),1.-smoothstep(10.,24.,dist));
+ if(leaf.z<0.)base=grassSurface(base,dist);
+ else if(leaf.z>0. && dist<24.)base=mix(base,leafSurface(base),1.-smoothstep(10.,24.,dist));
  gl_FragColor=vec4(mix(base,sky,smoothstep(fogRange.x,fogRange.y,dist)*.8),opacity);}`;
 
 function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}

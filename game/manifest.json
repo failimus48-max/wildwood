@@ -69,13 +69,13 @@
     },
     {
       "path": "game.js",
-      "bytes": 41701,
-      "sha256": "479a98713859ecd64a0d50c8de5178fd67c365f8bd401fb42e7d241a63cf075a"
+      "bytes": 42832,
+      "sha256": "ec8483d179d22d83948dd5cc8bcc6c210018a0b2c979aa0bf38bdde4a15e20e6"
     },
     {
       "path": "groundcover.js",
-      "bytes": 7177,
-      "sha256": "5a0726b8e3f28cb331ef1fbb32c069839d3ad4791b0a71095c0be5637f80881e"
+      "bytes": 7502,
+      "sha256": "f0405bd4bb1b403c6dd503d9188b3934db53f2c758201a5fb2f0ac0fddada4df"
     },
     {
       "path": "index.html",
